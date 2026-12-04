@@ -4,6 +4,7 @@ import Passenger from '../models/passenger.js';
 import Ride from '../models/ride.js';
 import { sendVerificationEmail,sendResetPasswordEmail } from '../util/sendEmail.js';
 import { addLog } from '../util/logs.js';
+import crypto from 'crypto';
 
 
     export const login =  async (req,res) => {
@@ -200,13 +201,19 @@ import { addLog } from '../util/logs.js';
 
         const {email,code,password} = req.body;
 
+         // NOVO: só aceita texto, barra null e objetos como {"$ne": null}
+        if (typeof email !== 'string' || typeof code !== 'string' || typeof password !== 'string' || code.length !== 6) {
+            return res.status(400).json({mensagem:'Código de verificação inválido.'});
+        }
+
         const passenger = await Passenger.findOne({ email }).select('resetPasswordCode password');
 
         if(!passenger){
             return res.status(404).json({mensagem:'Passageiro não encontrado.'});
         }
-        if(passenger.resetPasswordCode!==code){
-            return res.status(400).json({mensagem:'Código de verificação inválido.'});
+        // ALTERADO: exige que exista um código pedido de verdade
+        if(!passenger.resetPasswordCode || passenger.resetPasswordCode !== code){
+          return res.status(400).json({mensagem:'Código de verificação inválido.'});
         }
 
         const salt = bcryptjs.genSaltSync(10);
@@ -220,12 +227,16 @@ import { addLog } from '../util/logs.js';
 
     }
 
+    /*
     const generateVerificationCode = () => {
 
         const  strRandomNumber = Math.random().toString();
         return strRandomNumber.substring(strRandomNumber.length-6);
 
     }
+*/
+    const generateVerificationCode = () =>
+    crypto.randomInt(0, 1000000).toString().padStart(6, '0');
     
     
     

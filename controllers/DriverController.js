@@ -4,6 +4,7 @@ import bcryptjs from 'bcryptjs';
 import jsonwebtoken from 'jsonwebtoken';
 import { sendResetPasswordEmail } from '../util/sendEmail.js';
 import { addDriverLog } from '../util/logs.js';
+import crypto from 'crypto';
 
 
 export const store = async (req,res) => {
@@ -247,12 +248,21 @@ export const resetPassword = async (req,res) => {
 
     const {email,code,password} = req.body;
 
+     // só aceita texto, barra null e objetos como {"$ne": null}
+    if (typeof email !== 'string' || typeof code !== 'string' || typeof password !== 'string' || code.length !== 6) {
+        return res.status(400).json({mensagem:'Código de verificação inválido.'});
+    }
+
     const driver = await Driver.findOne({ email }).select('resetPasswordCode password');
+
+
 
     if(!driver){
         return res.status(404).json({mensagem:'Motorista não encontrado.'});
     }
-    if(driver.resetPasswordCode!==code){
+    
+    // ALTERADO: exige que exista um código pedido de verdade
+    if(!driver.resetPasswordCode || driver.resetPasswordCode !== code){
         return res.status(400).json({mensagem:'Código de verificação inválido.'});
     }
 
@@ -267,7 +277,7 @@ export const resetPassword = async (req,res) => {
 
 }
 
-
+/*
 
 const generateVerificationCode = () => {
 
@@ -275,6 +285,10 @@ const generateVerificationCode = () => {
     return strRandomNumber.substring(strRandomNumber.length-6);
 
 }
+    */
+
+const generateVerificationCode = () =>
+    crypto.randomInt(0, 1000000).toString().padStart(6, '0');
 
 export const getGanhos =  async (req,res) => {
     
