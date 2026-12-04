@@ -1,3 +1,4 @@
+import 'express-async-errors';
 import express from 'express';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
@@ -6,7 +7,7 @@ import PagamentoRouter from './routes/pagamentoRoutes.js';
 import PassengerRouter from './routes/passengerRoutes.js';
 import DriverRouter from './routes/driverRoutes.js';
 import RideRouter from './routes/rideRoutes.js';
-import BairrosRouter from './routes/bairroRoutes.js';
+//import BairrosRouter from './routes/bairroRoutes.js';
 import websocket from './websocket.js';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
@@ -55,7 +56,15 @@ app.use(['/passengers/auth/login', '/drivers/auth/login', '/admin/auth/login'], 
   app.use(PassengerRouter);
   app.use(DriverRouter);
   app.use(RideRouter);
-  app.use(BairrosRouter);
+  //app.use(BairrosRouter);
+
+
+  // NOVO: qualquer erro não tratado vira resposta 500, sem derrubar a API
+app.use((err, req, res, next) => {
+  console.error(`Erro em ${req.method} ${req.originalUrl}:`, err.message);
+  if (res.headersSent) return next(err);
+  return res.status(500).json({ error: 'Erro interno do servidor.', mensagem: 'Erro interno do servidor.' });
+});
   
 
  
@@ -94,4 +103,10 @@ const keepAwake = () => {
 };
 
 keepAwake();
+
+
+// NOVO: rede de segurança para erros fora das rotas (timers, WebSocket etc.)
+process.on('unhandledRejection', (err) => {
+  console.error('Promise rejeitada sem tratamento:', err);
+});
 
