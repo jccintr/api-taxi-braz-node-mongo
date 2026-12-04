@@ -7,6 +7,7 @@ import { addDriverLog } from '../util/logs.js';
 import crypto from 'crypto';
 
 
+/*
 export const store = async (req,res) => {
    
     const {name,email,password,telefone,doc,veiculo,pix} = req.body;
@@ -38,7 +39,7 @@ export const store = async (req,res) => {
 
   }
 
-
+*/
 export const login =  async (req,res) => {
 
     const {email,password} = req.body;

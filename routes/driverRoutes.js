@@ -5,7 +5,7 @@ import AuthDriver from '../middleware/AuthDriver.js';
 
 const DriverRouter = Router();
 
-DriverRouter.post("/drivers/auth/register",DriverController.store);
+//DriverRouter.post("/drivers/auth/register",DriverController.store);
 DriverRouter.post("/drivers/auth/login",DriverController.login);
 DriverRouter.post("/drivers/auth/token",AuthDriver,DriverController.validateToken);
 DriverRouter.post("/drivers/auth/password/request",DriverController.requestEmailPassword);
