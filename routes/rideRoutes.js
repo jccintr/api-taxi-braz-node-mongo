@@ -16,8 +16,8 @@ RideRouter.post("/rides",AuthPassenger,RideController.store);
 
 RideRouter.post("/rides/price",AuthPassenger,RidePriceController.price);
 
-RideRouter.post("/rides/price-taxistas",AuthPassenger,RideController.priceTaxistas);
-RideRouter.post("/rides/:driverId",AuthPassenger,RideController.storeWithDriver);
+//RideRouter.post("/rides/price-taxistas",AuthPassenger,RideController.priceTaxistas);
+//RideRouter.post("/rides/:driverId",AuthPassenger,RideController.storeWithDriver);
 
 RideRouter.post("/rides/:id/accept",AuthDriver,RideController.accept);
 RideRouter.post("/rides/:id/onway",AuthDriver,RideController.onWay);

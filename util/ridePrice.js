@@ -51,3 +51,65 @@ export const calcularPrecoAcima20Km = (distanciaKm, config = {}) => {
     //return Math.round(preco * 100) / 100;
     return preco
 }
+
+
+// Mesmo cálculo do RidePriceController.price, usado também ao gravar a corrida
+/*
+export const calcularValorCorrida = (distancia) => {
+    let ridePrice = 0;
+
+    if (distancia <= 3) {
+        ridePrice = calcularPrecoAte3Km(distancia);
+    } else if (distancia < 20) {
+        ridePrice = calcularPrecoAcima3KmAbaixo20km(distancia);
+    } else {
+        ridePrice = calcularPrecoAcima20Km(distancia);
+    }
+
+    // mantém a regra atual do adicional noturno (22h às 5h59)
+    let valorAdicionalNoturno = 0;
+    const time = new Date().toLocaleTimeString("pt-BR",{timeZone: "America/Sao_Paulo"});
+    const hora = parseInt(time.split(':')[0]);
+    if (hora > 21 || hora < 6) {
+        ridePrice = ridePrice * 1.2;
+        valorAdicionalNoturno = ridePrice * 0.2;
+    }
+
+    ridePrice = Math.round(ridePrice);
+    return Math.round(ridePrice + valorAdicionalNoturno);
+}
+*/
+
+// Cálculo completo do preço, com os detalhes que o app mostra.
+// Única regra de preço da API: usada pelo /rides/price e pelo store.
+export const detalharValorCorrida = (distancia) => {
+    let ridePrice = 0;
+
+    if (distancia <= 3) {
+        ridePrice = calcularPrecoAte3Km(distancia);
+    } else if (distancia < 20) {
+        ridePrice = calcularPrecoAcima3KmAbaixo20km(distancia);
+    } else {
+        ridePrice = calcularPrecoAcima20Km(distancia);
+    }
+
+    // mantém a regra atual do adicional noturno (22h às 5h59)
+    let adicionalNoturno = false;
+    let valorAdicionalNoturno = 0;
+    const time = new Date().toLocaleTimeString("pt-BR",{timeZone: "America/Sao_Paulo"});
+    const hora = parseInt(time.split(':')[0]);
+    if (hora > 21 || hora < 6) {
+        ridePrice = ridePrice * 1.2;
+        adicionalNoturno = true;
+        valorAdicionalNoturno = ridePrice * 0.2;
+    }
+
+    ridePrice = Math.round(ridePrice);
+    const valorIntegral = ridePrice + valorAdicionalNoturno;
+    const valor = Math.round(valorIntegral);
+
+    return { valor, valorIntegral, adicionalNoturno, valorAdicionalNoturno };
+}
+
+// Só o valor final, usado pelo store ao gravar a corrida
+export const calcularValorCorrida = (distancia) => detalharValorCorrida(distancia).valor;

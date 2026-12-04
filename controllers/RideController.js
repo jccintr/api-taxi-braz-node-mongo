@@ -1,13 +1,15 @@
 import Ride from '../models/ride.js';
 import Driver from '../models/driver.js';
 import Passenger from '../models/passenger.js';
-import Bairro from '../models/bairro.js';
+//import Bairro from '../models/bairro.js';
 import { WebSocket } from 'ws';
 import { addLog, addDriverLog } from '../util/logs.js';
+import { calcularValorCorrida } from '../util/ridePrice.js';
 
 
 // chamada pelo pax para solicitar a corrida
 // criar storeWithDriver para corridas solicitadas para determinado motorista
+/*
 export const storeWithDriver = async (req,res) => {
 
     const {passengerId,origem,destino,duracao,distancia,valor,pagamentoId} = req.body;
@@ -59,9 +61,24 @@ export const storeWithDriver = async (req,res) => {
     
 
 }
-
+*/
 export const store = async (req,res) => {
-    const {passengerId,origem,destino,duracao,distancia,valor,pagamentoId} = req.body;
+    
+    const {passengerId,origem,destino,duracao,distancia,valor: valorApp,pagamentoId} = req.body;
+   // const newRide = new Ride({passenger:passengerId,origem,destino,duracao,distancia,valor,pagamento:pagamentoId});
+
+     if (typeof distancia !== 'number' || !(distancia > 0)) {
+        return res.status(400).json({error: 'Distância inválida.'});
+    }
+
+    // o valor é sempre recalculado no servidor; o enviado pelo app é ignorado
+    const valor = calcularValorCorrida(distancia);
+
+    if (valorApp !== valor) {
+        console.log(`Valor divergente: app R$ ${valorApp}, servidor R$ ${valor}`);
+        addLog(passengerId,'Valor da corrida divergente',`App: R$ ${valorApp} Servidor: R$ ${valor}`);
+    }
+
     const newRide = new Ride({passenger:passengerId,origem,destino,duracao,distancia,valor,pagamento:pagamentoId});
 
 
@@ -437,6 +454,7 @@ export const status = async (req,res) => {
     return res.status(200).json({status:ride.status});
 }
 
+/*
 export const price_backup_14_05_2026 = async (req,res) => {
     // parametros
     // * valorMinimoCorrida R$ 10
@@ -480,8 +498,10 @@ export const price_backup_14_05_2026 = async (req,res) => {
 
 }
 
+*/
 
 // price original do braz driver
+/*
 export const priceOriginal = async (req,res) => {
 
     // parametros a serem considerados: preco do combustivel, distancia, horario
@@ -518,7 +538,7 @@ export const priceOriginal = async (req,res) => {
     addLog(passengerId,'Consultou preço de uma corrida',distancia.toFixed(2) + 'km $'+parseFloat(ridePrice).toFixed(2));
     return res.status(200).json(price);
 }
-
+*/
 export const index =  async (req,res) => {
 
     const rides = await Ride.find({status:0}).populate('passenger','name avatar rating').populate('pagamento','nome').select('data distancia duracao valor origem destino');
@@ -725,6 +745,7 @@ export const getRideMessagesPassenger = async (req,res) => {
      return res.status(200).json(messages);
 }
 
+/*
 export const priceTaxistas = async (req,res) => {
 
     
@@ -787,7 +808,8 @@ export const priceTaxistas = async (req,res) => {
     return res.status(200).json(price);
 
 }
-
+*/
+/*
 export const price = async (req,res) => {
     const {distancia,passengerId} = req.body; 
    
@@ -822,7 +844,8 @@ export const price = async (req,res) => {
     return res.status(200).json(price);
 
 }
-
+*/
+/*
 function calcularPrecoAte15Km(distanciaKm, config = {}) {
     const {
         precoBase = 8.00,           // Bandeirada / preço de partida
@@ -841,7 +864,8 @@ function calcularPrecoAte15Km(distanciaKm, config = {}) {
 
     return Math.max(precoTotal, precoMinimo);
 }
-
+*/
+/*
 function calcularPrecoAcima15Km(distanciaKm, config = {}) {
     const {
         precoMinimo = 12.00,
@@ -874,3 +898,6 @@ function calcularPrecoAcima15Km(distanciaKm, config = {}) {
     //return Math.round(preco * 100) / 100;
     return preco
 }
+    */
+
+
