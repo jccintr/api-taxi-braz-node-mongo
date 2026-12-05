@@ -334,6 +334,7 @@ export const getGanhos =  async (req,res) => {
     return res.status(200).json({hoje,semana,mes});
 }
 
+/*
 export const getGanhos2 = async (req, res) => {
   try {
     const { driverId } = req.body;
@@ -392,7 +393,65 @@ export const getGanhos2 = async (req, res) => {
     return res.status(500).json({ message: 'Erro ao buscar ganhos', error });
   }
 };
+*/
+export const getGanhos2 = async (req, res) => {
+  try {
+    const { driverId } = req.body;
 
+    // Datas calculadas no horário de Brasília (UTC-3, sem horário de verão)
+    const OFFSET_SP = 3 * 60 * 60 * 1000;
+    const agoraSP = new Date(Date.now() - OFFSET_SP);   // campos UTC = relógio de Brasília
+    const ano = agoraSP.getUTCFullYear();
+    const mes = agoraSP.getUTCMonth();
+    const dia = agoraSP.getUTCDate();
+    const meiaNoiteSP = (a, m, d) => new Date(Date.UTC(a, m, d, 3, 0, 0)); // 00:00 em SP = 03:00 UTC
+
+    // Dia: 00:00 às 23:59:59.999 de hoje em Brasília
+    const startOfDay = meiaNoiteSP(ano, mes, dia);
+    const endOfDay = new Date(startOfDay.getTime() + 24 * 60 * 60 * 1000 - 1);
+
+    // Consultar corridas do dia
+    const todayRides = await Ride.find({
+      driver: driverId,
+      status: 5,
+      data: { $gte: startOfDay, $lte: endOfDay },
+    }).select('data valorDriver');
+    const todayTotal = todayRides.reduce((n, { valorDriver }) => n + valorDriver, 0);
+
+    // Semana: desde segunda-feira 00:00 em Brasília (domingo conta na semana que começou segunda)
+    const diasDesdeSegunda = (agoraSP.getUTCDay() + 6) % 7;
+    const startOfWeek = meiaNoiteSP(ano, mes, dia - diasDesdeSegunda);
+
+    // Consultar corridas da semana
+    const weekRides = await Ride.find({
+      driver: driverId,
+      status: 5,
+      data: { $gte: startOfWeek, $lte: endOfDay },
+    }).select('data valorDriver');
+    const totalWeek = weekRides.reduce((n, { valorDriver }) => n + valorDriver, 0);
+
+    // Mês: desde o dia 1º 00:00 em Brasília
+    const startOfMonth = meiaNoiteSP(ano, mes, 1);
+
+    // Consultar corridas do mês
+    const monthRides = await Ride.find({
+      driver: driverId,
+      status: 5,
+      data: { $gte: startOfMonth, $lte: endOfDay },
+    }).select('data valorDriver');
+    const totalMonth = monthRides.reduce((n, { valorDriver }) => n + valorDriver, 0);
+
+    // Retornar resultados
+    const hoje = { valor: todayTotal, corridas: todayRides.length };
+    const semana = { valor: totalWeek, corridas: weekRides.length };
+    const mesAtual = { valor: totalMonth, corridas: monthRides.length };
+
+    return res.status(200).json({ hoje, semana, mes: mesAtual });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ message: 'Erro ao buscar ganhos', error });
+  }
+};
 
 function getMonday(d) {
 
