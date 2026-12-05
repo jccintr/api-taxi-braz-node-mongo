@@ -407,10 +407,12 @@ export const index =  async (req,res) => {
 
 }
 
+/*
 export const ratePassenger = async (req,res) => {
 
     const rideId = req.params.id;
     const {rating} = req.body;
+
     const ride = await Ride.findById(rideId);
     ride.passengerRating = rating;
     await ride.save();
@@ -423,7 +425,37 @@ export const ratePassenger = async (req,res) => {
     return res.status(200).json(ride);
 
 }
+*/
+export const ratePassenger = async (req,res) => {
+    const rideId = req.params.id;
+    const {rating, driverId} = req.body;
 
+    if (typeof rating !== 'number' || rating < 1 || rating > 5) {
+        return res.status(400).json({error: 'Avaliação inválida.'});
+    }
+
+    const ride = await Ride.findOneAndUpdate(
+        { _id: rideId, driver: driverId, status: 5, passengerRating: null },
+        { $set: { passengerRating: rating } },
+        { new: true }
+    );
+
+    if (!ride) {
+        return res.status(400).json({error: 'Esta corrida não pode ser avaliada.'});
+    }
+
+    const passenger = await Passenger.findByIdAndUpdate(
+        ride.passenger,
+        { $inc: { votes: 1, totalRating: rating } },
+        { new: true }
+    );
+    passenger.rating = parseFloat((passenger.totalRating / passenger.votes).toFixed(1));
+    await passenger.save();
+
+    return res.status(200).json(ride);
+}
+
+/*
 export const rateDriver = async (req,res) => {
 
     const rideId = req.params.id;
@@ -439,6 +471,39 @@ export const rateDriver = async (req,res) => {
     await driver.save();
     return res.status(200).json(ride);
 
+}
+*/
+export const rateDriver = async (req,res) => {
+    const rideId = req.params.id;
+    const {rating, passengerId} = req.body;
+
+    // 2. só aceita nota de 1 a 5
+    if (typeof rating !== 'number' || rating < 1 || rating > 5) {
+        return res.status(400).json({error: 'Avaliação inválida.'});
+    }
+
+    // 1 e 3. grava a nota só se a corrida for deste passageiro, estiver
+    // concluída e ainda não tiver sido avaliada (atômico: evita voto duplo)
+    const ride = await Ride.findOneAndUpdate(
+        { _id: rideId, passenger: passengerId, status: 5, driverRating: null },
+        { $set: { driverRating: rating } },
+        { new: true }
+    );
+
+    if (!ride) {
+        return res.status(400).json({error: 'Esta corrida não pode ser avaliada.'});
+    }
+
+    // 4. soma voto e nota uma única vez e recalcula a média
+    const driver = await Driver.findByIdAndUpdate(
+        ride.driver,
+        { $inc: { votes: 1, totalRating: rating } },
+        { new: true }
+    );
+    driver.rating = parseFloat((driver.totalRating / driver.votes).toFixed(1));
+    await driver.save();
+
+    return res.status(200).json(ride);
 }
 
 export const detailPassenger =  async (req,res) => {
