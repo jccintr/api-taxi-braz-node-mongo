@@ -4,7 +4,6 @@ import Admin from '../models/admin.js';
 import Passenger from '../models/passenger.js';
 import Driver from '../models/driver.js';
 import Ride from '../models/ride.js';
-//import PassengerLog from '../models/passengerLog.js';
 import mongoose from 'mongoose';
 import { addDriverLog } from '../util/logs.js';
 
@@ -137,7 +136,11 @@ export const store = async (req,res) => {
         return res.status(400).json({error: 'Campos obrigatórios não informados.'});
     }
 
-  const driver = await Driver.findByIdAndUpdate(driverId,{name,telefone,doc,veiculo,pix,ativo},{new:true}).select('name');
+  const dados = {name,telefone,doc,veiculo,pix,ativo};
+  if (ativo === false) dados.online = false;
+  const driver = await Driver.findByIdAndUpdate(driverId,dados,{new:true}).select('name');
+
+ // const driver = await Driver.findByIdAndUpdate(driverId,{name,telefone,doc,veiculo,pix,ativo},{new:true}).select('name');
    if (!driver) {
      return res.status(404).json({error: 'Motorista não encontrado.'});
    }

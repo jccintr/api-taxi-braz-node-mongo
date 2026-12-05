@@ -50,9 +50,13 @@ export const login =  async (req,res) => {
         return res.status(400).json({error: 'Campos obrigatórios não informados.'});
     }
 
-    const driver = await Driver.findOne({ email }).select('name email telefone avatar veiculo online password doc pix');
+    const driver = await Driver.findOne({ email }).select('name email telefone avatar veiculo online password doc pix ativo');
 
 if(!driver){
+    return res.status(400).json({error:'Nome de usuário e ou senha inválidos.'});
+}
+
+if(!driver.ativo){
     return res.status(400).json({error:'Nome de usuário e ou senha inválidos.'});
 }
 
@@ -139,11 +143,15 @@ export const validateToken  = async (req,res) => {
     const {driverId} = req.body;
    
 
-   const driver = await Driver.findById(driverId).select('name email telefone avatar veiculo online doc pix');
+   const driver = await Driver.findById(driverId).select('name email telefone avatar veiculo online doc pix ativo');
 
    if (!driver) {
     return res.status(404).json({error: 'Usuário não encontrado.'});
   }
+
+  if(!driver.ativo){
+    return res.status(404).json({error: 'Usuário não encontrado.'});
+ }
    addDriverLog(driver._id,'Login pela tela Preload','');
    return res.status(200).json(driver);
 }

@@ -41,8 +41,8 @@ export const store = async (req,res) => {
 
     const passenger = await Passenger.findById(passengerId).select('name'); 
 
-
-    const drivers = await Driver.find({online:true}).select('pushToken name');
+    const drivers = await Driver.find({online:true, ativo:true}).select('pushToken name');
+    //const drivers = await Driver.find({online:true}).select('pushToken name');
     const toDrivers = [];
     const toDriversName = [];
     drivers.forEach((driver)=>{
