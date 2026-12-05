@@ -29,7 +29,7 @@ import jsonwebtoken from 'jsonwebtoken';
 };
 */
 
-import jsonwebtoken from 'jsonwebtoken';
+
 import Driver from '../models/driver.js';
 
 const AuthDriver = async (req, res, next) => {
