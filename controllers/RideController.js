@@ -156,7 +156,7 @@ export const accept = async (req, res) => {
     const rideId = req.params.id;
     const { driverId } = req.body;
 
-    // Atualização atômica com condição
+    // Atualização atômica com condição, evita que dois motoristas aceitem a mesma corrida ao mesmo tempo
     const updatedRide = await Ride.findOneAndUpdate(
         { 
             _id: rideId, 
@@ -200,16 +200,7 @@ export const accept = async (req, res) => {
         .select('status data distancia duracao valor origem destino events messages veiculo');
 
     // WebSocket
-    /*
-    const wss = req.app.get("wss");
-      wss.clients.forEach((client) => {
-        if (client.readyState === WebSocket.OPEN) {
-            if(client.id==ride.passenger._id){
-                client.send(JSON.stringify({origin:'ride',ride:acceptedRide}));
-            }
-        }
-      });
-      */
+   
       
     const wss = req.app.get("wss");
     wss.clients.forEach((client) => {
