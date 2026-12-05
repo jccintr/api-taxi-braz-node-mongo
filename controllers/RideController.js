@@ -6,11 +6,11 @@ import { addLog, addDriverLog } from '../util/logs.js';
 import { calcularValorCorrida } from '../util/ridePrice.js';
 
 
+/*
 export const store = async (req,res) => {
     
     const {passengerId,origem,destino,duracao,distancia,valor: valorApp,pagamentoId} = req.body;
-   // const newRide = new Ride({passenger:passengerId,origem,destino,duracao,distancia,valor,pagamento:pagamentoId});
-
+   
      if (typeof distancia !== 'number' || !(distancia > 0)) {
         return res.status(400).json({error: 'Distância inválida.'});
     }
@@ -26,23 +26,13 @@ export const store = async (req,res) => {
     const newRide = new Ride({passenger:passengerId,origem,destino,duracao,distancia,valor,pagamento:pagamentoId});
 
 
-    // Confirma no backend se tem direito ao desconto (nunca confie só no frontend)
-    /*
-    const totalRidesFinished = await Ride.countDocuments({
-        passenger: passengerId,
-        status: 5
-    });
-    if(totalRidesFinished === 0) {
-         newRide.events.push({data: new Date(),descricao: "20% de desconto aplicado - Primeira corrida do passageiro"});
-    }
-    */
+  
     newRide.events.push({data: new Date(),descricao: "Aguardando Motorista"});
     await newRide.save();
 
     const passenger = await Passenger.findById(passengerId).select('name'); 
 
     const drivers = await Driver.find({online:true, ativo:true}).select('pushToken name');
-    //const drivers = await Driver.find({online:true}).select('pushToken name');
     const toDrivers = [];
     const toDriversName = [];
     drivers.forEach((driver)=>{
@@ -67,6 +57,84 @@ export const store = async (req,res) => {
             'Content-Type': 'application/json'
         },
        
+        body: JSON.stringify({to:toDrivers,sound,title,body, priority: "high"})
+    });
+
+    if(response.status!==200){
+        console.log(response.errors);
+    }
+
+    addLog(passengerId,'Solicitou uma corrida',`De: ${origem.address} Para: ${destino.address} Valor: R$ ${valor.toFixed(2)}`);
+    addLog(passengerId,'Motoristas notificados',stringDriversName);
+    
+    const retRide = await Ride.findById(newRide._id).populate('pagamento','nome').select('status data distancia duracao valor origem destino events messages');
+    
+    return res.status(201).json(retRide);
+
+}
+*/
+
+export const store = async (req,res) => {
+    
+    const {passengerId,origem,destino,duracao,distancia,valor: valorApp,pagamentoId} = req.body;
+
+    if (typeof distancia !== 'number' || !(distancia > 0)) {
+        return res.status(400).json({error: 'Distância inválida.'});
+    }
+
+    // NOVO: só passageiro com e-mail verificado pode pedir corrida (o app já exige; agora a API também)
+    const passenger = await Passenger.findById(passengerId).select('name emailVerifiedAt');
+    if (!passenger || !passenger.emailVerifiedAt) {
+        return res.status(403).json({error: 'E-mail não verificado.'});
+    }
+
+    // NOVO: só uma corrida em andamento por passageiro (status 0 a 4), considerando as últimas 3 horas
+    const tresHorasAtras = new Date(Date.now() - 3 * 60 * 60 * 1000);
+    const corridaEmAndamento = await Ride.exists({
+        passenger: passengerId,
+        status: { $gte: 0, $lte: 4 },
+        data: { $gte: tresHorasAtras },
+    });
+    if (corridaEmAndamento) {
+        return res.status(409).json({error: 'Você já tem uma corrida em andamento.'});
+    }
+
+    // o valor é sempre recalculado no servidor; o enviado pelo app é ignorado
+    const valor = calcularValorCorrida(distancia);
+
+    if (valorApp !== valor) {
+        console.log(`Valor divergente: app R$ ${valorApp}, servidor R$ ${valor}`);
+        addLog(passengerId,'Valor da corrida divergente',`App: R$ ${valorApp} Servidor: R$ ${valor}`);
+    }
+
+    const newRide = new Ride({passenger:passengerId,origem,destino,duracao,distancia,valor,pagamento:pagamentoId});
+
+    newRide.events.push({data: new Date(),descricao: "Aguardando Motorista"});
+    await newRide.save();
+
+    const drivers = await Driver.find({online:true, ativo:true}).select('pushToken name');
+    const toDrivers = [];
+    const toDriversName = [];
+    drivers.forEach((driver)=>{
+        if(driver.pushToken){
+            toDrivers.push(driver.pushToken);
+            toDriversName.push(driver.name);
+        }
+    });
+    
+    const stringDriversName = toDriversName.join(", ");
+    console.log('Notificando os motoristas =>',stringDriversName);
+    
+    // envia a notificação para os motoristas
+    const sound = 'default';
+    const title = 'Nova Corrida Solicitada';
+    const body = `${passenger.name} solicita uma corrida de ${origem.address}, para ${destino.address}, no valor de R$ ${valor.toFixed(2)}.`;
+    const response = await fetch('https://exp.host/--/api/v2/push/send', {
+        method: 'POST',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json'
+        },
         body: JSON.stringify({to:toDrivers,sound,title,body, priority: "high"})
     });
 

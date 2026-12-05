@@ -53,9 +53,25 @@ const verifyLimiter = rateLimit({
   message: { error: 'Muitas tentativas. Aguarde alguns minutos.' },
 });
 
+// Pedido de corrida: 10 a cada 15 min por IP
+const rideLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  message: { error: 'Muitas tentativas. Aguarde alguns minutos.' },
+});
+
+// Cadastro de passageiro: 5 a cada hora por IP
+const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  message: { error: 'Muitas tentativas. Aguarde alguns minutos.' },
+});
+
 app.use(['/passengers/auth/verifyemail', '/passengers/auth/email/verify'], verifyLimiter);
 app.use(['/passengers/auth/password', '/drivers/auth/password'], resetLimiter);
 app.use(['/passengers/auth/login', '/drivers/auth/login', '/admin/auth/login'], loginLimiter);
+app.post('/rides', rideLimiter);
+app.post('/passengers/auth/register', registerLimiter);
 
 
 
