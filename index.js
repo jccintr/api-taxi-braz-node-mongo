@@ -46,6 +46,14 @@ const loginLimiter = rateLimit({
   message: { error: 'Muitas tentativas. Aguarde alguns minutos.' },
 });
 
+// Verificação de e-mail: 10 tentativas a cada 15 min por IP
+const verifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  message: { error: 'Muitas tentativas. Aguarde alguns minutos.' },
+});
+
+app.use(['/passengers/auth/verifyemail', '/passengers/auth/email/verify'], verifyLimiter);
 app.use(['/passengers/auth/password', '/drivers/auth/password'], resetLimiter);
 app.use(['/passengers/auth/login', '/drivers/auth/login', '/admin/auth/login'], loginLimiter);
 

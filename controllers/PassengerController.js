@@ -159,7 +159,7 @@ import crypto from 'crypto';
        
         return res.status(200).json({mensagem:'Código de verificação enviado com sucesso.'});
     }
-
+/*
     export const verifyEmail = async (req,res) => {
 
         const {passengerId,code} = req.body;
@@ -178,6 +178,27 @@ import crypto from 'crypto';
         }
     
     }
+*/
+    export const verifyEmail = async (req,res) => {
+
+    const {passengerId,code} = req.body;
+
+    if (typeof code !== 'string' || code.trim().length !== 6) {
+        return res.status(401).json({error:'Código de verificação inválido.'});
+    }
+
+    const passenger = await Passenger.findById(passengerId).select('name email telefone avatar doc emailVerificationCode emailVerifiedAt');
+
+    if (!passenger || !passenger.emailVerificationCode || passenger.emailVerificationCode !== code.trim()) {
+        return res.status(401).json({error:'Código de verificação inválido.'});
+    }
+
+    passenger.emailVerifiedAt = new Date();
+    passenger.emailVerificationCode = null;   // código só vale uma vez
+    await passenger.save();
+    addLog(passenger._id,'Ativou a sua conta','');
+    return res.status(200).json(passenger);
+}
 
     export const requestEmailPassword = async (req,res) => {
 
