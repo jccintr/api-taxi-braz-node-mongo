@@ -1,6 +1,6 @@
 import Pagamento from '../models/pagamento.js';
 
-
+/*
 export const store = async (req,res) => {
 
     const {nome} = req.body;
@@ -15,7 +15,7 @@ export const store = async (req,res) => {
       return res.status(201).json(newPagamento);
 
 }
-
+*/
 export const index = async (req,res) => {
 
     const pagamentos = await Pagamento.find({ativo:true}).select('nome').sort({nome: 'asc'});
