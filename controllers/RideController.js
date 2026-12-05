@@ -311,7 +311,7 @@ export const finish = async (req,res) => {
     ride.status = 5;
     ride.desembarque = {data: new Date(),latitude:latitude,longitude:longitude};
     ride.events.push({data: new Date(),descricao: "Corrida concluida"});
-    ride.valorPlataforma = ride.valor * process.env.PERCENTUAL_PLATAFORMA / 100;
+    ride.valorPlataforma = 0; //ride.valor * process.env.PERCENTUAL_PLATAFORMA / 100;
     ride.valorDriver = ride.valor - ride.valorPlataforma;
     await ride.save();
 
