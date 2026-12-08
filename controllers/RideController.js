@@ -442,6 +442,7 @@ export const restorePassengerRide = async (req,res) => {
 
 }
 
+/*
 export const finish = async (req,res) => {
 
     const rideId = req.params.id;
@@ -470,7 +471,25 @@ export const finish = async (req,res) => {
    return res.status(200).json(newRide);
 
 }
+*/
 
+export const finish = async (req,res) => {
+    const {latitude,longitude,driverId} = req.body;
+    const resultado = await avancarCorrida(req, res, {
+        de: 4, para: 5, descricao: 'Corrida concluida',
+        extras: { desembarque: { data: new Date(), latitude, longitude }, valorPlataforma: 0 },
+        camposMotorista: 'name avatar rating telefone pix',
+    });
+    if (!resultado) return;
+
+    const { ride, atualizada } = resultado;
+    if (atualizada) {
+        // plataforma sem taxa: o motorista recebe o valor inteiro da corrida
+        await Ride.updateOne({ _id: atualizada._id }, { $set: { valorDriver: atualizada.valor } });
+        addDriverLog(driverId,'Finalizou uma corrida',`De: ${ride.origem.address} Para: ${ride.destino.address} Valor: R$ ${ride.valor.toFixed(2)}`);
+    }
+    return res.status(200).json(ride);
+}
 export const passengerCancel = async (req,res) => {
 
     const {passengerId} = req.body;
