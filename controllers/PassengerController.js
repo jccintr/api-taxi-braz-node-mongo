@@ -230,6 +230,9 @@ import crypto from 'crypto';
     }
 */
    
+    // limite de códigos errados antes de descartar o código de recuperação
+    const MAX_TENTATIVAS_CODIGO = 5;
+
     export const requestEmailPassword = async (req,res) => {
 
         const {email} = req.body;
@@ -251,6 +254,8 @@ import crypto from 'crypto';
         
         const resetPasswordCode = generateVerificationCode();
         passenger.resetPasswordCode = resetPasswordCode;
+        passenger.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000); // válido por 15 minutos
+        passenger.resetPasswordAttempts = 0;
         await passenger.save();
         sendResetPasswordEmail(email,resetPasswordCode);
         
@@ -261,30 +266,38 @@ import crypto from 'crypto';
 
         const {email,code,password} = req.body;
 
-         // NOVO: só aceita texto, barra null e objetos como {"$ne": null}
+        // só aceita texto, barra null e objetos como {"$ne": null}
         if (typeof email !== 'string' || typeof code !== 'string' || typeof password !== 'string' || code.length !== 6) {
             return res.status(400).json({mensagem:'Código de verificação inválido.'});
         }
 
-        const passenger = await Passenger.findOne({ email }).select('resetPasswordCode password');
-
-        // ALTERADO: era 404 'Passageiro não encontrado.'; agora é a mesma resposta de código errado
-        if(!passenger){
-            return res.status(400).json({mensagem:'Código de verificação inválido.'});
-        }
-        // ALTERADO: exige que exista um código pedido de verdade
-        if(!passenger.resetPasswordCode || passenger.resetPasswordCode !== code){
-          return res.status(400).json({mensagem:'Código de verificação inválido.'});
-        }
-
         const salt = bcryptjs.genSaltSync(10);
         const password_hash = bcryptjs.hashSync(password,salt);
-        passenger.password = password_hash;
-        passenger.resetPasswordCode = null;
-        await passenger.save();
 
-        return res.status(200).json({mensagem:'Senha alterada com sucesso.'});
+        // troca a senha só se o código bate, ainda está na validade e não passou do limite de tentativas,
+        // tudo numa operação atômica (duas requisições ao mesmo tempo não usam o mesmo código)
+        const alterado = await Passenger.findOneAndUpdate(
+            { email, resetPasswordCode: code, resetPasswordExpires: { $gt: new Date() },
+              resetPasswordAttempts: { $not: { $gte: MAX_TENTATIVAS_CODIGO } } },   // aceita campo ausente
+            { $set: { password: password_hash, resetPasswordCode: null, resetPasswordExpires: null, resetPasswordAttempts: 0 } }
+        );
 
+        if (alterado) {
+            return res.status(200).json({mensagem:'Senha alterada com sucesso.'});
+        }
+
+        // errou: conta a tentativa e, na 5ª, descarta o código (é preciso pedir outro)
+        const conta = await Passenger.findOneAndUpdate(
+            { email, resetPasswordCode: { $ne: null } },
+            { $inc: { resetPasswordAttempts: 1 } },
+            { new: true }
+        ).select('resetPasswordAttempts');
+
+        if (conta && conta.resetPasswordAttempts >= MAX_TENTATIVAS_CODIGO) {
+            await Passenger.updateOne({ _id: conta._id }, { $set: { resetPasswordCode: null, resetPasswordExpires: null } });
+        }
+
+        return res.status(400).json({mensagem:'Código de verificação inválido.'});
     }
 
     const generateVerificationCode = () =>

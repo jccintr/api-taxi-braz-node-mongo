@@ -68,6 +68,14 @@ const driverSchema = new mongoose.Schema({
       required:false,
       default: null
    },
+   resetPasswordExpires:{
+      type:Date,
+      default:null,
+   },
+   resetPasswordAttempts:{
+      type:Number,
+      default:0,
+   },
      
    
 },{timestamps: true});

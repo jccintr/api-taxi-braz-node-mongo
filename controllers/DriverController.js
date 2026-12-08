@@ -169,6 +169,9 @@ export const driverRides = async (req,res) => {
 
 }
 
+// limite de códigos errados antes de descartar o código de recuperação
+const MAX_TENTATIVAS_CODIGO = 5;
+
 export const requestEmailPassword = async (req,res) => {
 
     const {email} = req.body;
@@ -189,6 +192,8 @@ export const requestEmailPassword = async (req,res) => {
 
     const resetPasswordCode = generateVerificationCode();
     driver.resetPasswordCode = resetPasswordCode;
+    driver.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000); // válido por 15 minutos
+    driver.resetPasswordAttempts = 0;
     await driver.save();
     sendResetPasswordEmail(email,resetPasswordCode);
     
@@ -199,33 +204,38 @@ export const resetPassword = async (req,res) => {
 
     const {email,code,password} = req.body;
 
-     // só aceita texto, barra null e objetos como {"$ne": null}
+    // só aceita texto, barra null e objetos como {"$ne": null}
     if (typeof email !== 'string' || typeof code !== 'string' || typeof password !== 'string' || code.length !== 6) {
-        return res.status(400).json({mensagem:'Código de verificação inválido.'});
-    }
-
-    const driver = await Driver.findOne({ email }).select('resetPasswordCode password');
-
-
-
-    if(!driver){
-        return res.status(400).json({mensagem:'Código de verificação inválido.'});
-    }
-    
-    // ALTERADO: exige que exista um código pedido de verdade
-    if(!driver.resetPasswordCode || driver.resetPasswordCode !== code){
         return res.status(400).json({mensagem:'Código de verificação inválido.'});
     }
 
     const salt = bcryptjs.genSaltSync(10);
     const password_hash = bcryptjs.hashSync(password,salt);
-    driver.password = password_hash;
-    driver.resetPasswordCode = null;
-    await driver.save();
 
-    return res.status(200).json({mensagem:'Senha alterada com sucesso.'});
+    // troca a senha só se o código bate, ainda está na validade e não passou do limite de tentativas,
+    // tudo numa operação atômica (duas requisições ao mesmo tempo não usam o mesmo código)
+    const alterado = await Driver.findOneAndUpdate(
+        { email, resetPasswordCode: code, resetPasswordExpires: { $gt: new Date() },
+          resetPasswordAttempts: { $not: { $gte: MAX_TENTATIVAS_CODIGO } } },   // aceita campo ausente
+        { $set: { password: password_hash, resetPasswordCode: null, resetPasswordExpires: null, resetPasswordAttempts: 0 } }
+    );
 
+    if (alterado) {
+        return res.status(200).json({mensagem:'Senha alterada com sucesso.'});
+    }
 
+    // errou: conta a tentativa e, na 5ª, descarta o código (é preciso pedir outro)
+    const conta = await Driver.findOneAndUpdate(
+        { email, resetPasswordCode: { $ne: null } },
+        { $inc: { resetPasswordAttempts: 1 } },
+        { new: true }
+    ).select('resetPasswordAttempts');
+
+    if (conta && conta.resetPasswordAttempts >= MAX_TENTATIVAS_CODIGO) {
+        await Driver.updateOne({ _id: conta._id }, { $set: { resetPasswordCode: null, resetPasswordExpires: null } });
+    }
+
+    return res.status(400).json({mensagem:'Código de verificação inválido.'});
 }
 
 
