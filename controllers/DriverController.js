@@ -239,18 +239,26 @@ export const requestEmailPassword = async (req,res) => {
 
     const {email} = req.body;
 
+    // mesma resposta para e-mail existente ou não, para não revelar quem tem cadastro
+    const respostaPadrao = {mensagem:'Solicitação de alteração de senha recebida.'};
+
+    if (typeof email !== 'string') {
+        return res.status(200).json(respostaPadrao);
+    }
+
     const driver = await Driver.findOne({ email }).select('name resetPasswordCode');
 
     if(!driver){
-        return res.status(404).json({error:'Registro não encontrado.'});
+        return res.status(200).json(respostaPadrao);
     }
-    
+
+
     const resetPasswordCode = generateVerificationCode();
     driver.resetPasswordCode = resetPasswordCode;
     await driver.save();
     sendResetPasswordEmail(email,resetPasswordCode);
     
-    return res.status(200).json({mensagem:'Solicitação de alteração de senha recebida.'});
+    return res.status(200).json(respostaPadrao);
 }
 
 export const resetPassword = async (req,res) => {
@@ -267,7 +275,7 @@ export const resetPassword = async (req,res) => {
 
 
     if(!driver){
-        return res.status(404).json({mensagem:'Motorista não encontrado.'});
+        return res.status(400).json({mensagem:'Código de verificação inválido.'});
     }
     
     // ALTERADO: exige que exista um código pedido de verdade

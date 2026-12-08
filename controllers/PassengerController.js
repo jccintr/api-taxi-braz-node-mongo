@@ -159,26 +159,6 @@ import crypto from 'crypto';
        
         return res.status(200).json({mensagem:'Código de verificação enviado com sucesso.'});
     }
-/*
-    export const verifyEmail = async (req,res) => {
-
-        const {passengerId,code} = req.body;
-       
-        const passenger = await Passenger.findById(passengerId).select('name email telefone avatar doc emailVerificationCode emailVerifiedAt');
-        
-        if(passenger.emailVerificationCode==code){
-
-            passenger.emailVerifiedAt = new Date();
-            await passenger.save();
-            addLog(passenger._id,'Ativou a sua conta','');
-            return res.status(200).json(passenger);
-
-        } else {
-            return res.status(401).json({error:'Código de verificação inválido.'});
-        }
-    
-    }
-*/
     export const verifyEmail = async (req,res) => {
 
     const {passengerId,code} = req.body;
@@ -200,6 +180,7 @@ import crypto from 'crypto';
     return res.status(200).json(passenger);
 }
 
+/*
     export const requestEmailPassword = async (req,res) => {
 
         const {email} = req.body;
@@ -247,15 +228,65 @@ import crypto from 'crypto';
 
 
     }
+*/
+   
+    export const requestEmailPassword = async (req,res) => {
 
-    /*
-    const generateVerificationCode = () => {
+        const {email} = req.body;
 
-        const  strRandomNumber = Math.random().toString();
-        return strRandomNumber.substring(strRandomNumber.length-6);
+        // NOVO: mesma resposta para e-mail existente ou não, para não revelar quem tem cadastro
+        const respostaPadrao = {mensagem:'Solicitação de alteração de senha recebida.'};
+
+        // NOVO: só aceita texto, barra objetos como {"$ne": null}
+        if (typeof email !== 'string') {
+            return res.status(200).json(respostaPadrao);
+        }
+
+        const passenger = await Passenger.findOne({ email }).select('name resetPasswordCode');
+
+        // ALTERADO: era 404 'Registro não encontrado.'
+        if(!passenger){
+            return res.status(200).json(respostaPadrao);
+        }
+        
+        const resetPasswordCode = generateVerificationCode();
+        passenger.resetPasswordCode = resetPasswordCode;
+        await passenger.save();
+        sendResetPasswordEmail(email,resetPasswordCode);
+        
+        return res.status(200).json(respostaPadrao);
+    }
+
+    export const resetPassword = async (req,res) => {
+
+        const {email,code,password} = req.body;
+
+         // NOVO: só aceita texto, barra null e objetos como {"$ne": null}
+        if (typeof email !== 'string' || typeof code !== 'string' || typeof password !== 'string' || code.length !== 6) {
+            return res.status(400).json({mensagem:'Código de verificação inválido.'});
+        }
+
+        const passenger = await Passenger.findOne({ email }).select('resetPasswordCode password');
+
+        // ALTERADO: era 404 'Passageiro não encontrado.'; agora é a mesma resposta de código errado
+        if(!passenger){
+            return res.status(400).json({mensagem:'Código de verificação inválido.'});
+        }
+        // ALTERADO: exige que exista um código pedido de verdade
+        if(!passenger.resetPasswordCode || passenger.resetPasswordCode !== code){
+          return res.status(400).json({mensagem:'Código de verificação inválido.'});
+        }
+
+        const salt = bcryptjs.genSaltSync(10);
+        const password_hash = bcryptjs.hashSync(password,salt);
+        passenger.password = password_hash;
+        passenger.resetPasswordCode = null;
+        await passenger.save();
+
+        return res.status(200).json({mensagem:'Senha alterada com sucesso.'});
 
     }
-*/
+
     const generateVerificationCode = () =>
     crypto.randomInt(0, 1000000).toString().padStart(6, '0');
     
