@@ -126,9 +126,12 @@ const keepAwake = () => {
 };
 
 
+// só na Render: localmente não faz ping na produção
+if (process.env.RENDER) {
+  keepAwake();
+}
 
 
-keepAwake();
 
 
 // NOVO: rede de segurança para erros fora das rotas (timers, WebSocket etc.)
