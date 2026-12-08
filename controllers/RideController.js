@@ -4,6 +4,7 @@ import Passenger from '../models/passenger.js';
 import { WebSocket } from 'ws';
 import { addLog, addDriverLog } from '../util/logs.js';
 import { calcularValorCorrida } from '../util/ridePrice.js';
+import mongoose from 'mongoose';
 
 
 /*
@@ -215,6 +216,7 @@ export const accept = async (req, res) => {
     return res.status(200).json(acceptedRide);
 };
 
+/*
 export const acceptAntigo = async (req,res) => {
 
     const rideId = req.params.id;
@@ -252,6 +254,86 @@ export const acceptAntigo = async (req,res) => {
   
 
 }
+*/
+
+// ==================== CICLO DA CORRIDA (motorista) ====================
+// Só o motorista da corrida avança, e só um passo por vez:
+// 1 aceita -> 2 a caminho -> 3 chegou -> 4 em viagem -> 5 finalizada
+
+const POP_PASSAGEIRO = 'name avatar rating telefone';
+const CAMPOS_CORRIDA = 'status data distancia duracao valor origem destino events messages veiculo';
+
+const avancarCorrida = async (req, res, { de, para, descricao, extras = {}, camposMotorista = 'name avatar rating telefone' }) => {
+    const rideId = req.params.id;
+    const { driverId } = req.body;
+
+    if (!mongoose.isValidObjectId(rideId)) {
+        res.status(404).json({ error: 'Corrida não encontrada.' });
+        return null;
+    }
+
+    // atualização atômica: só passa se a corrida é deste motorista e está no status anterior
+    const atualizada = await Ride.findOneAndUpdate(
+        { _id: rideId, driver: driverId, status: de },
+        {
+            $set: { status: para, ...extras },
+            $push: { events: { data: new Date(), descricao } },
+        },
+        { new: true }
+    );
+
+    if (!atualizada) {
+        // mesmo passo repetido (ex.: o app reenviou depois de uma falha de rede): devolve a corrida sem alterar nada
+        const jaAvancou = await Ride.exists({ _id: rideId, driver: driverId, status: para });
+        if (!jaAvancou) {
+            res.status(400).json({ error: 'Ação não permitida para esta corrida.' });
+            return null;
+        }
+    }
+
+    const ride = await Ride.findById(rideId)
+        .populate('passenger', POP_PASSAGEIRO)
+        .populate('driver', camposMotorista)
+        .populate('pagamento', 'nome')
+        .select(CAMPOS_CORRIDA);
+
+    // avisa o passageiro só quando houve mudança de verdade
+    if (atualizada) {
+        const wss = req.app.get('wss');
+        wss.clients.forEach((client) => {
+            if (client.readyState === WebSocket.OPEN && client.id === ride.passenger._id.toString()) {
+                client.send(JSON.stringify({ origin: 'ride', ride }));
+            }
+        });
+    }
+
+    return { ride, atualizada };
+};
+
+export const onWay = async (req,res) => {
+    const resultado = await avancarCorrida(req, res, { de: 1, para: 2, descricao: 'Motorista a Caminho' });
+    if (!resultado) return;
+    return res.status(200).json(resultado.ride);
+}
+
+export const arrived = async (req,res) => {
+    const resultado = await avancarCorrida(req, res, { de: 2, para: 3, descricao: 'Motorista chegou' });
+    if (!resultado) return;
+    return res.status(200).json(resultado.ride);
+}
+
+export const start = async (req,res) => {
+    const {latitude,longitude} = req.body;
+    const resultado = await avancarCorrida(req, res, {
+        de: 3, para: 4, descricao: 'Corrida iniciada',
+        extras: { embarque: { data: new Date(), latitude, longitude } },
+    });
+    if (!resultado) return;
+    return res.status(200).json(resultado.ride);
+}
+
+
+/*
 
 export const onWay = async (req,res) => {
 
@@ -327,7 +409,7 @@ export const start = async (req,res) => {
    return res.status(200).json(newRide);
 
 }
-
+*/
 export const restoreDriverRide = async (req,res) => {
     const rideId = req.params.id;
 
