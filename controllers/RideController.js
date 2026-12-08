@@ -410,6 +410,7 @@ export const start = async (req,res) => {
 
 }
 */
+/*
 export const restoreDriverRide = async (req,res) => {
     const rideId = req.params.id;
 
@@ -441,7 +442,7 @@ export const restorePassengerRide = async (req,res) => {
     return res.status(200).json(ride);
 
 }
-
+*/
 /*
 export const finish = async (req,res) => {
 
@@ -546,6 +547,7 @@ export const driverCancel = async (req,res) => {
    return res.status(200).json(newRide);
 }
 
+/*
 export const status = async (req,res) => {
     const rideId = req.params.id;
 
@@ -557,7 +559,7 @@ export const status = async (req,res) => {
 
     return res.status(200).json({status:ride.status});
 }
-
+*/
 
 export const index =  async (req,res) => {
 
@@ -828,6 +830,69 @@ export const getRideMessagesPassenger = async (req,res) => {
 
      const messages = ride.messages;
      return res.status(200).json(messages);
+}
+
+// ==================== RESTORE E STATUS ====================
+// Só devolve a corrida para quem participa dela. Para quem não participa,
+// a resposta é a mesma de corrida inexistente (404), sem revelar que ela existe.
+
+export const restoreDriverRide = async (req,res) => {
+    const rideId = req.params.id;
+    const { driverId } = req.body;
+
+    if (!mongoose.isValidObjectId(rideId)) {
+        return res.status(404).json({error:'Corrida não encontrada.'});
+    }
+
+    // corrida cancelada (status < 0) continua contando como não encontrada, como antes
+    const ride = await Ride.findOne({ _id: rideId, driver: driverId, status: { $gte: 0 } })
+        .populate('passenger', POP_PASSAGEIRO)
+        .populate('driver','name avatar rating telefone')
+        .populate('pagamento','nome')
+        .select(CAMPOS_CORRIDA);
+
+    if(!ride){
+        return res.status(404).json({error:'Corrida não encontrada.'});
+    }
+    return res.status(200).json(ride);
+}
+
+export const restorePassengerRide = async (req,res) => {
+    const rideId = req.params.id;
+    const { passengerId } = req.body;
+
+    if (!mongoose.isValidObjectId(rideId)) {
+        return res.status(404).json({error:'Corrida não encontrada.'});
+    }
+
+    const ride = await Ride.findOne({ _id: rideId, passenger: passengerId, status: { $gte: 0 } })
+        .populate('passenger', POP_PASSAGEIRO)
+        .populate('driver','name avatar rating telefone')
+        .populate('pagamento','nome')
+        .select(CAMPOS_CORRIDA);
+
+    if(!ride){
+        return res.status(404).json({error:'Corrida não encontrada.'});
+    }
+    return res.status(200).json(ride);
+}
+
+export const status = async (req,res) => {
+    const rideId = req.params.id;
+    const { passengerId } = req.body;
+
+    if (!mongoose.isValidObjectId(rideId)) {
+        return res.status(404).json({error:'Corrida não encontrada'});
+    }
+
+    // aqui o status negativo (cancelada) é devolvido normalmente: é a informação que o app precisa
+    const ride = await Ride.findOne({ _id: rideId, passenger: passengerId }, 'status');
+
+    if (!ride){
+        return res.status(404).json({error:'Corrida não encontrada'});
+    }
+
+    return res.status(200).json({status:ride.status});
 }
 
 
