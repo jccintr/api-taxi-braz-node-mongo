@@ -867,7 +867,7 @@ export const restorePassengerRide = async (req,res) => {
 
     const ride = await Ride.findOne({ _id: rideId, passenger: passengerId, status: { $gte: 0 } })
         .populate('passenger', POP_PASSAGEIRO)
-        .populate('driver','name avatar rating telefone')
+        .populate('driver','name avatar rating telefone pix')   // pix: a tela de corrida concluída precisa da chave
         .populate('pagamento','nome')
         .select(CAMPOS_CORRIDA);
 
