@@ -439,19 +439,34 @@ async function sendPushNotificationToDriver(pushToken,title,body) {
     }
 }
 
-async function valorTotalCorridasPorDia() {
-  // Define o início do dia atual (00:00:00) no fuso local (-03)
-  const inicioDoDia = new Date();
-  inicioDoDia.setHours(0, 0, 0, 0);
+// ---- Datas no horário de Brasília -------------------------------------------------------
+// O servidor roda em UTC. new Date() + setHours() usa o relógio do servidor, e depois das 21h
+// em Brasília o "hoje" já virava o dia seguinte. Brasília é UTC-3 o ano todo (sem horário de verão),
+// então meia-noite em Brasília = 03:00 UTC. Mesma conta usada em DriverController.getGanhos2.
+const OFFSET_SP = 3 * 60 * 60 * 1000;
+const UM_DIA = 24 * 60 * 60 * 1000;
 
-  // Define o fim do dia atual (23:59:59.999)
-  const fimDoDia = new Date();
-  fimDoDia.setHours(23, 59, 59, 999);
+// ano, mês (0-11), dia e dia da semana (0 = domingo) de agora, no relógio de Brasília
+function agoraEmSP() {
+  const sp = new Date(Date.now() - OFFSET_SP); // os campos UTC deste objeto são o relógio de Brasília
+  return { ano: sp.getUTCFullYear(), mes: sp.getUTCMonth(), dia: sp.getUTCDate(), diaSemana: sp.getUTCDay() };
+}
+
+// 00:00 em Brasília do dia informado (aceita dia 0 ou negativo: o Date.UTC ajusta o mês)
+function meiaNoiteSP(ano, mes, dia) {
+  return new Date(Date.UTC(ano, mes, dia, 3, 0, 0, 0));
+}
+
+async function valorTotalCorridasPorDia() {
+  // Hoje em Brasília: 00:00 até 23:59:59.999
+  const { ano, mes, dia } = agoraEmSP();
+  const inicioDoDia = meiaNoiteSP(ano, mes, dia);
+  const fimDoDia = new Date(inicioDoDia.getTime() + UM_DIA - 1);
 
   const resultado = await Ride.aggregate([
     {
       $match: {
-        data: { $gte: inicioDoDia, $lt: fimDoDia },
+        data: { $gte: inicioDoDia, $lte: fimDoDia },
         status: 5  // corridas concluidas
       }
     },
@@ -469,21 +484,11 @@ async function valorTotalCorridasPorDia() {
 }
 
 async function valorTotalCorridasPorSemana() {
-  const hoje = new Date();
-
-  // Garante que estamos no fuso horário local (Brasil -03)
-  const diaDaSemana = hoje.getDay(); // 0 = domingo, 1 = segunda, ..., 6 = sábado
-  const diffParaSegunda = diaDaSemana === 0 ? -6 : 1 - diaDaSemana; // Se for domingo, volta 6 dias
-
-  // Início da semana: segunda-feira 00:00:00
-  const inicioSemana = new Date(hoje);
-  inicioSemana.setDate(hoje.getDate() + diffParaSegunda);
-  inicioSemana.setHours(0, 0, 0, 0);
-
-  // Fim da semana: domingo 23:59:59.999
-  const fimSemana = new Date(inicioSemana);
-  fimSemana.setDate(inicioSemana.getDate() + 6);
-  fimSemana.setHours(23, 59, 59, 999);
+  // Semana em Brasília: segunda 00:00 até domingo 23:59:59.999
+  const { ano, mes, dia, diaSemana } = agoraEmSP(); // 0 = domingo, 1 = segunda, ..., 6 = sábado
+  const diasDesdeSegunda = (diaSemana + 6) % 7;      // domingo volta 6 dias
+  const inicioSemana = meiaNoiteSP(ano, mes, dia - diasDesdeSegunda);
+  const fimSemana = new Date(inicioSemana.getTime() + 7 * UM_DIA - 1);
 
   const resultado = await Ride.aggregate([
     {
@@ -506,15 +511,10 @@ async function valorTotalCorridasPorSemana() {
 }
 
 async function valorTotalCorridasPorMes() {
-  const hoje = new Date();
-
-  // Início do mês atual: dia 1 às 00:00:00
-  const inicioMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-  inicioMes.setHours(0, 0, 0, 0);
-
-  // Fim do mês atual: último dia do mês às 23:59:59.999
-  const fimMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0); // dia 0 = último do mês anterior
-  fimMes.setHours(23, 59, 59, 999);
+  // Mês atual em Brasília: dia 1º 00:00 até o último dia 23:59:59.999
+  const { ano, mes } = agoraEmSP();
+  const inicioMes = meiaNoiteSP(ano, mes, 1);
+  const fimMes = new Date(meiaNoiteSP(ano, mes + 1, 1).getTime() - 1);
 
   const resultado = await Ride.aggregate([
     {
@@ -583,10 +583,10 @@ export const monthlyRideReport = async (req, res) => {
     try {
         let { month, year } = req.query;
 
-        // Default: mês e ano atual
-        const now = new Date();
-        if (!month) month = now.getMonth() + 1; // 1-12
-        if (!year) year = now.getFullYear();
+        // Default: mês e ano atual (no horário de Brasília)
+        const agora = agoraEmSP();
+        if (!month) month = agora.mes + 1; // 1-12
+        if (!year) year = agora.ano;
 
         month = parseInt(month);
         year = parseInt(year);
@@ -596,9 +596,9 @@ export const monthlyRideReport = async (req, res) => {
             return res.status(400).json({ error: 'Mês ou ano inválido.' });
         }
 
-        // Período: início e fim do mês
-        const startDate = new Date(year, month - 1, 1);
-        const endDate = new Date(year, month, 0, 23, 59, 59, 999);
+        // Período: início e fim do mês no horário de Brasília
+        const startDate = meiaNoiteSP(year, month - 1, 1);
+        const endDate = new Date(meiaNoiteSP(year, month, 1).getTime() - 1);
 
         // === QUANTIDADES GERAIS ===
         const completedCount = await Ride.countDocuments({

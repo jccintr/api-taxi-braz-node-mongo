@@ -138,7 +138,7 @@ import crypto from 'crypto';
 
         const {passengerId} = req.body;
     
-        const rides = await Ride.find({passenger:passengerId}).select('data status origem destino').sort({data: 'desc'});
+        const rides = await Ride.find({passenger:passengerId}).select('data status origem destino valor').sort({data: 'desc'}); // valor: mostrado na lista do histórico
         addLog(passengerId,'Acessou histórico de corridas','');  
         return res.status(200).json(rides);
     
