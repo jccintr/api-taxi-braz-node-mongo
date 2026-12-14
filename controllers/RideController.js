@@ -75,6 +75,25 @@ export const store = async (req,res) => {
 }
 */
 
+// ---- texto da notificação de nova corrida ----
+// R$ 18,50
+const valorNotificacao = (v) => `R$ ${Number(v ?? 0).toFixed(2).replace('.', ',')}`;
+
+// Encurta o endereço do Google para caber na notificação:
+// "Rua Coronel Pinto, 120 - Centro, Brazópolis - MG, 37530-000, Brasil" -> "Rua Coronel Pinto, 120"
+const enderecoCurto = (endereco, max = 45) => {
+    let e = String(endereco ?? '').trim();
+    if (!e) return 'endereço não informado';
+    const traco = e.indexOf(' - ');
+    if (traco > 0) {
+        e = e.slice(0, traco);
+    } else {
+        // sem " - ": fica com as duas primeiras partes ("Praça da Matriz, s/n")
+        e = e.split(',').slice(0, 2).join(',').trim();
+    }
+    return e.length > max ? e.slice(0, max - 1).trimEnd() + '…' : e;
+};
+
 export const store = async (req,res) => {
     
     const {passengerId,origem,destino,duracao,distancia,valor: valorApp,pagamentoId} = req.body;
@@ -127,9 +146,20 @@ export const store = async (req,res) => {
     console.log('Notificando os motoristas =>',stringDriversName);
     
     // envia a notificação para os motoristas
+    // 14/12/2026: texto curto, com o essencial primeiro (a notificação fechada mostra só 1 ou 2 linhas).
+    // Antes: título "Nova Corrida Solicitada" e corpo "<passageiro> solicita uma corrida de <origem>,
+    // para <destino>, no valor de R$ 18.50." com os endereços completos do Google.
+    // Agora:  título "🚕 Chamando táxi · R$ 18,50" e corpo "Rua Coronel Pinto, 120 → Hospital Santa Casa · Pix".
+    let nomePagamento = '';
+    try {
+        await newRide.populate('pagamento', 'nome');
+        nomePagamento = newRide.pagamento?.nome ?? '';
+    } catch (e) {
+        console.log('Notificação: não foi possível buscar a forma de pagamento =>', e?.message);
+    }
     const sound = 'default';
-    const title = 'Nova Corrida Solicitada';
-    const body = `${passenger.name} solicita uma corrida de ${origem.address}, para ${destino.address}, no valor de R$ ${valor.toFixed(2)}.`;
+    const title = `🚕 Chamando táxi · ${valorNotificacao(valor)}`;
+    const body = `${enderecoCurto(origem?.address)} → ${enderecoCurto(destino?.address)}${nomePagamento ? ` · ${nomePagamento}` : ''}`;
     const response = await fetch('https://exp.host/--/api/v2/push/send', {
         method: 'POST',
         headers: {
