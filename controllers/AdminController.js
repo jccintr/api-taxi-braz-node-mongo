@@ -356,7 +356,7 @@ export const sendPushMessageToAllDrivers = async (req,res) => {
   const {title,body} = req.body;
 
   const drivers = await Driver.find(
-    { pushToken: { $ne: null } },
+    { ativo: true, pushToken: { $nin: [null, ''] } },
     'pushToken'  
   );
 
