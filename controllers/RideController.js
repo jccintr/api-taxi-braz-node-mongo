@@ -94,6 +94,14 @@ const enderecoCurto = (endereco, max = 45) => {
     return e.length > max ? e.slice(0, max - 1).trimEnd() + '…' : e;
 };
 
+// Primeiro nome do passageiro para o título da notificação: "maria aparecida souza" -> "Maria"
+const primeiroNome = (nome, max = 20) => {
+    const p = String(nome ?? '').trim().split(/\s+/)[0] ?? '';
+    if (!p) return '';
+    const n = p.charAt(0).toLocaleUpperCase('pt-BR') + p.slice(1).toLocaleLowerCase('pt-BR');
+    return n.length > max ? n.slice(0, max - 1) + '…' : n;
+};
+
 export const store = async (req,res) => {
     
     const {passengerId,origem,destino,duracao,distancia,valor: valorApp,pagamentoId} = req.body;
@@ -158,7 +166,12 @@ export const store = async (req,res) => {
         console.log('Notificação: não foi possível buscar a forma de pagamento =>', e?.message);
     }
     const sound = 'default';
-    const title = `🚕 Chamando táxi · ${valorNotificacao(valor)}`;
+    // 17/12/2026: primeiro nome do passageiro no título ("🚕 Maria chama táxi · R$ 18,50").
+    // Sem nome cadastrado, fica como antes ("🚕 Chamando táxi · R$ 18,50").
+    const nomePassageiro = primeiroNome(passenger?.name);
+    const title = nomePassageiro
+        ? `🚕 ${nomePassageiro} chama táxi · ${valorNotificacao(valor)}`
+        : `🚕 Chamando táxi · ${valorNotificacao(valor)}`;
     const body = `${enderecoCurto(origem?.address)} → ${enderecoCurto(destino?.address)}${nomePagamento ? ` · ${nomePagamento}` : ''}`;
     const response = await fetch('https://exp.host/--/api/v2/push/send', {
         method: 'POST',
