@@ -10,7 +10,7 @@ export const calcularPrecoAte4Km = (distanciaKm) => {
 
 export const calcularPrecoAcima4KmAbaixo20km = (distanciaKm) => {
     const taxaFixa = 12.00; 
-    let precoPorKm = 3.00; 
+    let precoPorKm = 3.25; 
 
     if(distanciaKm>6 && distanciaKm <= 6.6) precoPorKm = 4.00; // bs
     if(distanciaKm>7.9 && distanciaKm <= 8.4) precoPorKm = 2.50;  //dias
