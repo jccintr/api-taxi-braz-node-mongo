@@ -72,7 +72,7 @@ export const detalharValorCorrida = (distancia) => {
     let valorAdicionalNoturno = 0;
     const time = new Date().toLocaleTimeString("pt-BR",{timeZone: "America/Sao_Paulo"});
     const hora = parseInt(time.split(':')[0]);
-    if (hora > 20 || hora < 6) {
+    if (hora > 21 || hora < 6) {
         adicionalNoturno = true;
         valorAdicionalNoturno = ridePrice * 0.2;
     }
