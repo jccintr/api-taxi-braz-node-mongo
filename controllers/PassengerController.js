@@ -4,12 +4,14 @@ import Passenger from '../models/passenger.js';
 import Ride from '../models/ride.js';
 import { sendVerificationEmail,sendResetPasswordEmail } from '../util/sendEmail.js';
 import { addLog } from '../util/logs.js';
+import { normalizeEmail } from '../util/normalizeEmail.js';
 import crypto from 'crypto';
 
 
     export const login =  async (req,res) => {
 
-        const {email,password} = req.body;
+        const {password} = req.body;
+        const email = normalizeEmail(req.body.email);
 
         if(!email || !password || email == '' || password == ''){
             return res.status(400).json({error: 'Campos obrigatórios não informados.'});
@@ -49,7 +51,8 @@ import crypto from 'crypto';
 
     export const store = async (req,res) => {
    
-      const {name,email,password,telefone,doc} = req.body;
+      const {name,password,telefone,doc} = req.body;
+      const email = normalizeEmail(req.body.email);
 
        
 
@@ -235,13 +238,13 @@ import crypto from 'crypto';
 
     export const requestEmailPassword = async (req,res) => {
 
-        const {email} = req.body;
+        const email = normalizeEmail(req.body.email);
 
         // NOVO: mesma resposta para e-mail existente ou não, para não revelar quem tem cadastro
         const respostaPadrao = {mensagem:'Solicitação de alteração de senha recebida.'};
 
         // NOVO: só aceita texto, barra objetos como {"$ne": null}
-        if (typeof email !== 'string') {
+        if (!email) {
             return res.status(200).json(respostaPadrao);
         }
 
@@ -264,10 +267,11 @@ import crypto from 'crypto';
 
     export const resetPassword = async (req,res) => {
 
-        const {email,code,password} = req.body;
+        const {code,password} = req.body;
+        const email = normalizeEmail(req.body.email);
 
         // só aceita texto, barra null e objetos como {"$ne": null}
-        if (typeof email !== 'string' || typeof code !== 'string' || typeof password !== 'string' || code.length !== 6) {
+        if (!email || typeof code !== 'string' || typeof password !== 'string' || code.length !== 6) {
             return res.status(400).json({mensagem:'Código de verificação inválido.'});
         }
 

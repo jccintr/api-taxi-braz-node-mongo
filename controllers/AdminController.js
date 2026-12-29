@@ -5,6 +5,7 @@ import Passenger from '../models/passenger.js';
 import Driver from '../models/driver.js';
 import Ride from '../models/ride.js';
 import mongoose from 'mongoose';
+import { normalizeEmail } from '../util/normalizeEmail.js';
 import { addDriverLog } from '../util/logs.js';
 
 
@@ -73,7 +74,8 @@ export const store = async (req,res) => {
 
   export const storeDriver = async (req,res) => {
    
-    const {name,email,password,telefone,doc,veiculo,pix} = req.body;
+    const {name,password,telefone,doc,veiculo,pix} = req.body;
+    const email = normalizeEmail(req.body.email);
 
 
       if(!name || !email || !password || !telefone  || !doc || name=='' || email == '' || password == '' || telefone =='' || doc ==''){

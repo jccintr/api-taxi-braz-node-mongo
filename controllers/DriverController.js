@@ -4,13 +4,15 @@ import bcryptjs from 'bcryptjs';
 import jsonwebtoken from 'jsonwebtoken';
 import { sendResetPasswordEmail } from '../util/sendEmail.js';
 import { addDriverLog } from '../util/logs.js';
+import { normalizeEmail } from '../util/normalizeEmail.js';
 import crypto from 'crypto';
 
 
 
 export const login =  async (req,res) => {
 
-    const {email,password} = req.body;
+    const {password} = req.body;
+    const email = normalizeEmail(req.body.email);
 
     
 
@@ -174,12 +176,12 @@ const MAX_TENTATIVAS_CODIGO = 5;
 
 export const requestEmailPassword = async (req,res) => {
 
-    const {email} = req.body;
+    const email = normalizeEmail(req.body.email);
 
     // mesma resposta para e-mail existente ou não, para não revelar quem tem cadastro
     const respostaPadrao = {mensagem:'Solicitação de alteração de senha recebida.'};
 
-    if (typeof email !== 'string') {
+    if (!email) {
         return res.status(200).json(respostaPadrao);
     }
 
@@ -202,10 +204,11 @@ export const requestEmailPassword = async (req,res) => {
 
 export const resetPassword = async (req,res) => {
 
-    const {email,code,password} = req.body;
+    const {code,password} = req.body;
+    const email = normalizeEmail(req.body.email);
 
     // só aceita texto, barra null e objetos como {"$ne": null}
-    if (typeof email !== 'string' || typeof code !== 'string' || typeof password !== 'string' || code.length !== 6) {
+    if (!email || typeof code !== 'string' || typeof password !== 'string' || code.length !== 6) {
         return res.status(400).json({mensagem:'Código de verificação inválido.'});
     }
 
